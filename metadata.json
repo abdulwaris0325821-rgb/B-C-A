@@ -1,0 +1,6 @@
+{
+  "name": "Burhan Computer Academy Pishin",
+  "description": "Multilingual typing studio for Pashto, English, and Urdu with RTL Unicode layouts, interactive virtual keyboard, live speed and accuracy analytics, certificates, and Firebase cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

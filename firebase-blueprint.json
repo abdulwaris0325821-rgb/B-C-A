@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account, typing preferences, and aggregate statistics owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "preferredUiLanguage": {
+          "type": "string",
+          "enum": ["en", "ps", "ur"]
+        },
+        "preferredTypingLanguage": {
+          "type": "string",
+          "enum": ["en", "ps", "ur"]
+        },
+        "preferredUrduLayout": {
+          "type": "string",
+          "enum": ["ur_phonetic", "ur_windows"]
+        },
+        "preferredUrduScript": {
+          "type": "string",
+          "enum": ["naskh", "nastaliq"]
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "keyboardVisible": {
+          "type": "boolean"
+        },
+        "totalSessions": {
+          "type": "number"
+        },
+        "bestWpm": {
+          "type": "number"
+        },
+        "bestAccuracy": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "preferredUiLanguage",
+        "preferredTypingLanguage",
+        "preferredUrduLayout",
+        "preferredUrduScript",
+        "soundEnabled",
+        "keyboardVisible",
+        "totalSessions",
+        "bestWpm",
+        "bestAccuracy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TypingSession": {
+      "title": "TypingSession",
+      "description": "Immutable completed typing practice or speed test record belonging to a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ps", "ur"]
+        },
+        "layout": {
+          "type": "string",
+          "enum": ["en_qwerty", "ps_unicode", "ur_phonetic", "ur_windows"]
+        },
+        "lessonId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lessonTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["lesson", "timed", "custom"]
+        },
+        "wpm": {
+          "type": "number"
+        },
+        "rawWpm": {
+          "type": "number"
+        },
+        "cpm": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "errors": {
+          "type": "number"
+        },
+        "totalChars": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "weakKeys": {
+          "type": "array",
+          "description": "Up to 10 characters with the highest error counts during the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "language",
+        "layout",
+        "lessonId",
+        "lessonTitle",
+        "mode",
+        "wpm",
+        "rawWpm",
+        "cpm",
+        "accuracy",
+        "errors",
+        "totalChars",
+        "durationSeconds",
+        "weakKeys",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public display-only ranking entry for authenticated students with zero PII (no email or private contact info).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "bestWpm": {
+          "type": "number"
+        },
+        "bestAccuracy": {
+          "type": "number"
+        },
+        "bestLanguage": {
+          "type": "string",
+          "enum": ["en", "ps", "ur"]
+        },
+        "bestLayout": {
+          "type": "string",
+          "enum": ["en_qwerty", "ps_unicode", "ur_phonetic", "ur_windows"]
+        },
+        "totalSessions": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "bestWpm",
+        "bestAccuracy",
+        "bestLanguage",
+        "bestLayout",
+        "totalSessions",
+        "isPublic",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile containing preferences, aggregate stats, and email PII."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TypingSession" },
+      "description": "Owner-only subcollection of immutable completed typing test sessions."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Display-only leaderboard rankings visible to signed-in users without exposing email or PII."
+    }
+  }
+}

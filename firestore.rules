@@ -1,0 +1,352 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net — default deny everything not explicitly allowed below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Reusable Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLang(val) {
+      return val is string && val in ['en', 'ps', 'ur'];
+    }
+
+    function isValidLayout(val) {
+      return val is string && val in ['en_qwerty', 'ps_unicode', 'ur_phonetic', 'ur_windows'];
+    }
+
+    function isValidUrduLayout(val) {
+      return val is string && val in ['ur_phonetic', 'ur_windows'];
+    }
+
+    function isValidUrduScript(val) {
+      return val is string && val in ['naskh', 'nastaliq'];
+    }
+
+    function isValidPhotoUrl(data) {
+      return !('photoURL' in data)
+        || data.photoURL == null
+        || (data.photoURL is string && data.photoURL.size() <= 500);
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'preferredUiLanguage',
+          'preferredTypingLanguage',
+          'preferredUrduLayout',
+          'preferredUrduScript',
+          'soundEnabled',
+          'keyboardVisible',
+          'totalSessions',
+          'bestWpm',
+          'bestAccuracy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'preferredUiLanguage',
+          'preferredTypingLanguage',
+          'preferredUrduLayout',
+          'preferredUrduScript',
+          'soundEnabled',
+          'keyboardVisible',
+          'totalSessions',
+          'bestWpm',
+          'bestAccuracy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && isValidPhotoUrl(data)
+        && isValidLang(data.preferredUiLanguage)
+        && isValidLang(data.preferredTypingLanguage)
+        && isValidUrduLayout(data.preferredUrduLayout)
+        && isValidUrduScript(data.preferredUrduScript)
+        && data.soundEnabled is bool
+        && data.keyboardVisible is bool
+        && data.totalSessions is number
+        && data.totalSessions >= 0
+        && data.totalSessions <= 100000
+        && data.bestWpm is number
+        && data.bestWpm >= 0
+        && data.bestWpm <= 350
+        && data.bestAccuracy is number
+        && data.bestAccuracy >= 0
+        && data.bestAccuracy <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeakKeys(keys) {
+      return keys is list
+        && keys.size() <= 10
+        && (keys.size() == 0 || (keys[0] is string && keys[0].size() <= 8));
+    }
+
+    function isValidTypingSession(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'language',
+          'layout',
+          'lessonId',
+          'lessonTitle',
+          'mode',
+          'wpm',
+          'rawWpm',
+          'cpm',
+          'accuracy',
+          'errors',
+          'totalChars',
+          'durationSeconds',
+          'weakKeys',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'language',
+          'layout',
+          'lessonId',
+          'lessonTitle',
+          'mode',
+          'wpm',
+          'rawWpm',
+          'cpm',
+          'accuracy',
+          'errors',
+          'totalChars',
+          'durationSeconds',
+          'weakKeys',
+          'createdAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidLang(data.language)
+        && isValidLayout(data.layout)
+        && isValidId(data.lessonId)
+        && data.lessonId.size() <= 80
+        && data.lessonTitle is string
+        && data.lessonTitle.size() >= 1
+        && data.lessonTitle.size() <= 120
+        && data.mode is string
+        && data.mode in ['lesson', 'timed', 'custom']
+        && data.wpm is number
+        && data.wpm >= 0
+        && data.wpm <= 350
+        && data.rawWpm is number
+        && data.rawWpm >= 0
+        && data.rawWpm <= 400
+        && data.cpm is number
+        && data.cpm >= 0
+        && data.cpm <= 2500
+        && data.accuracy is number
+        && data.accuracy >= 0
+        && data.accuracy <= 100
+        && data.errors is number
+        && data.errors >= 0
+        && data.errors <= 50000
+        && data.totalChars is number
+        && data.totalChars >= 1
+        && data.totalChars <= 50000
+        && data.durationSeconds is number
+        && data.durationSeconds >= 1
+        && data.durationSeconds <= 7200
+        && isValidWeakKeys(data.weakKeys)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'bestWpm',
+          'bestAccuracy',
+          'bestLanguage',
+          'bestLayout',
+          'totalSessions',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'photoURL',
+          'bestWpm',
+          'bestAccuracy',
+          'bestLanguage',
+          'bestLayout',
+          'totalSessions',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && isValidPhotoUrl(data)
+        && data.bestWpm is number
+        && data.bestWpm >= 0
+        && data.bestWpm <= 350
+        && data.bestAccuracy is number
+        && data.bestAccuracy >= 0
+        && data.bestAccuracy <= 100
+        && isValidLang(data.bestLanguage)
+        && isValidLayout(data.bestLayout)
+        && data.totalSessions is number
+        && data.totalSessions >= 0
+        && data.totalSessions <= 100000
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Private User Profile (PII isolated strictly to owner) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update display preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'preferredUiLanguage',
+            'preferredTypingLanguage',
+            'preferredUrduLayout',
+            'preferredUrduScript',
+            'soundEnabled',
+            'keyboardVisible',
+            'updatedAt'
+          ])
+          ||
+          // Action 2: Record completed typing session aggregate stats
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalSessions',
+            'bestWpm',
+            'bestAccuracy',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // ---- Subcollection: Immutable Typing Sessions ----
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidTypingSession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId);
+      }
+    }
+
+    // ---- Public-to-Authenticated Display Leaderboard (Zero PII) ----
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'bestWpm',
+            'bestAccuracy',
+            'bestLanguage',
+            'bestLayout',
+            'totalSessions',
+            'isPublic',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+  }
+}
